@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dariel IA</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10111b; --panel:#191b2b; --accent:#7867ff; --text:#f4f3ff; --muted:#a8a7bd; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:16px system-ui, sans-serif; display:flex; }
+    aside { width:245px; padding:22px 16px; background:#151625; border-right:1px solid #292a40; display:flex; flex-direction:column; gap:14px; }
+    .brand { font-size:23px; font-weight:800; letter-spacing:.2px; margin:4px 8px 18px; }
+    button, select, textarea { font:inherit }
+    button { cursor:pointer; border:0; border-radius:12px; padding:11px 14px; color:white; background:var(--accent); }
+    .new { text-align:left; background:#27283d; }
+    .hint { color:var(--muted); font-size:13px; line-height:1.5; margin-top:auto; }
+    main { flex:1; min-width:0; display:flex; flex-direction:column; max-width:1000px; margin:auto; height:100vh; padding:22px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:18px; border-bottom:1px solid #292a40; }
+    select { background:#202137; color:var(--text); border:1px solid #343550; border-radius:10px; padding:9px; }
+    #chat { flex:1; overflow:auto; padding:24px 4px; display:flex; flex-direction:column; gap:16px; }
+    .welcome { margin:auto; text-align:center; max-width:520px; }
+    .welcome h1 { font-size:clamp(30px,5vw,46px); margin:0 0 10px; }
+    .welcome p, .muted { color:var(--muted); }
+    .message { max-width:82%; padding:14px 17px; border-radius:16px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .user { align-self:flex-end; background:#39316f; }
+    .ai { align-self:flex-start; background:var(--panel); border:1px solid #292a40; }
+    .composer { background:#191b2b; border:1px solid #30314a; border-radius:18px; padding:12px; }
+    .composer textarea { width:100%; resize:vertical; min-height:54px; max-height:180px; color:var(--text); background:transparent; border:0; outline:0; padding:8px; }
+    .actions { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .actions span { color:var(--muted); font-size:12px; }
+    .image-result { max-width:min(100%,520px); border-radius:14px; margin-top:10px; }
+    @media(max-width:700px) { aside { display:none } main { padding:14px; } .message { max-width:94% } }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">✦ Dariel IA</div>
+    <button class="new" id="newChat">＋ Nuevo chat</button>
+    <div class="hint">Tu asistente de IA.<br>Escribe una pregunta para comenzar.</div>
+  </aside>
+  <main>
+    <header>
+      <strong>Chat</strong>
+      <select id="model">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite</option>
+        <option value="gemini-flash-latest">Gemini Flash Latest</option>
+      </select>
+    </header>
+    <section id="chat" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h1>¿En qué puedo ayudarte?</h1>
+        <p>Pregunta, aprende, crea ideas o pide ayuda con tus tareas.</p>
+      </div>
+    </section>
+    <form class="composer" id="form">
+      <textarea id="prompt" placeholder="Escribe tu mensaje..." required></textarea>
+      <div class="actions">
+        <span>Dariel IA puede cometer errores.</span>
+        <button id="send" type="submit">Enviar ↑</button>
+      </div>
+    </form>
+  </main>
+<script>
+  const form = document.getElementById("form");
+  const promptInput = document.getElementById("prompt");
+  const chat = document.getElementById("chat");
+  const send = document.getElementById("send");
+  const model = document.getElementById("model");
+  let history = [];
+
+  function addMessage(text, who) {
+    document.getElementById("welcome")?.remove();
+    const div = document.createElement("div");
+    div.className = "message " + who;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+
+  document.getElementById("newChat").addEventListener("click", () => {
+    history = [];
+    chat.innerHTML = '<div class="welcome" id="welcome"><h1>¿En qué puedo ayudarte?</h1><p>Pregunta, aprende, crea ideas o pide ayuda con tus tareas.</p></div>';
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = promptInput.value.trim();
+    if (!text) return;
+    promptInput.value = "";
+    addMessage(text, "user");
+    history.push({ role: "user", parts: [{ text }] });
+    send.disabled = true;
+    send.textContent = "Pensando…";
+    const waiting = addMessage("Estoy preparando una respuesta…", "ai");
+
+    try {
+      const response = await fetch("/api/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: model.value,
+          contents: history,
+          generationConfig: { temperature: 0.7 }
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Error al conectar con Gemini.");
+      const answer = (data.candidates?.[0]?.content?.parts || [])
+        .map(part => part.text || "").join("").trim() || "No recibí una respuesta de texto.";
+      waiting.textContent = answer;
+      history.push({ role: "model", parts: [{ text: answer }] });
+    } catch (error) {
+      waiting.textContent = "No se pudo completar la solicitud: " + error.message;
+      history.pop();
+    } finally {
+      send.disabled = false;
+      send.textContent = "Enviar ↑";
+      promptInput.focus();
+    }
+  });
+</script>
+</body>
+</html>

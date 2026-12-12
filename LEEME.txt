@@ -1,0 +1,22 @@
+DARIEL IA - INSTALACIÓN
+
+IMPORTANTE:
+Este ZIP contiene una versión inicial funcional de Dariel IA. No contiene el diseño HTML original que compartiste anteriormente, porque no tengo el archivo completo disponible aquí. Cuando tengas el HTML original, sustituye public/index.html por tu versión y adapta sus llamadas para usar /api/gemini.
+
+1. Instala Node.js.
+2. Descomprime este ZIP.
+3. Abre una terminal dentro de la carpeta dariel_ia.
+4. Ejecuta: npm install
+5. Copia .env.example y renombra la copia a .env
+6. Abre .env y coloca tu clave nueva de Gemini en GEMINI_API_KEY.
+7. Ejecuta: npm start
+8. Abre http://localhost:3000
+
+SEGURIDAD:
+- No compartas el archivo .env.
+- No subas .env a GitHub.
+- Si una clave anterior quedó publicada en HTML, revócala y crea una nueva.
+- La clave se guarda en el servidor, no en el navegador.
+
+NOTA SOBRE IMÁGENES:
+El servidor incluye el endpoint /api/gemini-image. La interfaz inicial de este ZIP es de chat de texto; la integración visual del modo imagen del HTML original debe añadirse al recuperar ese archivo.
